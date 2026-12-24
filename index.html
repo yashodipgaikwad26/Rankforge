@@ -25,6 +25,7 @@ button{cursor:pointer}button.go,button.on{background:var(--blue);color:#fff}
 li{margin-left:20px}mark{background:var(--mark);padding:0 4px}
 dialog{margin:auto;border:0;border-radius:12px;padding:24px;width:min(340px,92vw);text-align:center}
 #qr img,#qr canvas{margin:12px auto}
+.paylink{display:inline-block;background:var(--blue);color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;margin:6px}
 </style>
 <style>
 body{transition:background .4s}
@@ -76,6 +77,7 @@ const SUBJECTS = [
 let user = null, orders = [], history = [], sem = 1, days = 7, current = null;
 const $ = id => document.getElementById(id);
 const price = s => s.sem * 10;
+const upiLink = (amount, note) => `upi://pay?pa=${CONFIG.upi}&pn=RankForge&am=${amount}&cu=INR&tn=${encodeURIComponent(note)}`;
 
 async function load() {
   if (!db) return;
@@ -85,10 +87,10 @@ async function load() {
 }
 
 const meta = () => user?.user_metadata || {};
-const isComputer = () => /computer|comp\b|^co$|^cse$/i.test(meta().branch.trim());
+const isComputer = () => /computer|comp\b|^co$|^cse$|data|science|\bai\b|\bit\b|information/i.test(meta().branch.trim());
 // common degree first year is shown to every branch
 const mine = () => SUBJECTS.filter(s => s.level === meta().level && s.sem === sem &&
-  (isComputer() || (s.level === "Degree" && s.sem < 3)));
+  (isComputer() || s.code === "BTBS301" || (s.level === "Degree" && s.sem < 3)));
 const esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const plan = s => {
   const n = Math.ceil(s.topics.length / days), out = [];
@@ -152,7 +154,7 @@ async function buy(code) {
     await load(); return render();
   }
   if (o) return alert("Your payment is awaiting verification.");
-  $("pay").innerHTML = `<b>Pay ₹${price(s)} for ${s.code}</b><div id="qr"></div>
+  $("pay").innerHTML = `<b>Pay ₹${price(s)} for ${s.code}</b><div id="qr"></div>${CONFIG.upi ? `<a class="paylink" href="${upiLink(price(s), code)}">Pay with UPI app</a>` : ""}
     <p>Scan with any UPI app, then enter the 12-digit UTR.</p>
     ${CONFIG.upi ? "" : "<p><mark>Demo QR. Do not pay.</mark></p>"}
     <input id="utr" inputmode="numeric" maxlength="12" placeholder="UTR number">
@@ -295,7 +297,7 @@ views.home = () => baseHome() + (mine().length > 1 ? `<div class="box"><h3>Semes
 
 function buyPack() {
   const code = `PACK-${meta().level}-${sem}`, amount = packPrice();
-  $("pay").innerHTML = `<b>Pay ₹${amount} for the semester pack</b><div id="qr"></div>${CONFIG.upi ? "" : "<p><mark>Demo QR. Do not pay.</mark></p>"}
+  $("pay").innerHTML = `<b>Pay ₹${amount} for the semester pack</b><div id="qr"></div>${CONFIG.upi ? `<a class="paylink" href="${upiLink(amount, code)}">Pay with UPI app</a>` : ""}${CONFIG.upi ? "" : "<p><mark>Demo QR. Do not pay.</mark></p>"}
     <input id="utr" maxlength="12" placeholder="12-digit UTR"><button class="go" data-f="packutr">Submit</button><button data-act="close">Cancel</button>`;
   $("pay").showModal();
   new QRCode($("qr"), { width: 180, height: 180, text: CONFIG.upi ? `upi://pay?pa=${CONFIG.upi}&pn=RankForge&am=${amount}&cu=INR&tn=${code}` : "RankForge demo" });
